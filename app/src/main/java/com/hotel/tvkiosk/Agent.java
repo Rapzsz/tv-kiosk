@@ -36,7 +36,7 @@ class Agent extends Thread {
         o.put("ok", !a.failed);
         o.put("err", a.lastError);
         o.put("owner", a.isOwnerSafe());
-        o.put("ver", "1.1");
+        o.put("ver", "1.3");
 
         HttpURLConnection h = (HttpURLConnection) new URL(server + "/api/hb").openConnection();
         h.setRequestMethod("POST");

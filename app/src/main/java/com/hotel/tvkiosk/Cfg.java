@@ -19,6 +19,10 @@ public class Cfg {
     String server() { return s("server", ""); }
     String serverKey() { return s("server_key", ""); }
     String ua() { return s("ua", ""); }
+    String livetv() { return s("livetv", ""); }
+    String rules() {
+        return s("rules", "youtube.com=com.google.android.youtube.tv,youtu.be=com.google.android.youtube.tv,netflix.com=com.netflix.ninja");
+    }
     boolean ignoreSsl() { return p.getBoolean("ignore_ssl", false); }
     int reloadMin() {
         try { return Math.max(0, Integer.parseInt(s("reload_min", "0").trim())); }
