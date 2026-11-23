@@ -1,0 +1,27 @@
+package com.hotel.tvkiosk;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+public class Cfg {
+    final SharedPreferences p;
+
+    Cfg(Context c) { p = c.getSharedPreferences("kiosk", Context.MODE_PRIVATE); }
+
+    String s(String k, String d) { return p.getString(k, d); }
+    void put(String k, String v) { p.edit().putString(k, v).apply(); }
+    void putBool(String k, boolean v) { p.edit().putBoolean(k, v).apply(); }
+
+    String url() { return s("url", "https://example.com"); }
+    String pin() { return s("pin", "1234"); }
+    String name() { return s("name", ""); }
+    String whitelist() { return s("whitelist", ""); }
+    String server() { return s("server", ""); }
+    String serverKey() { return s("server_key", ""); }
+    String ua() { return s("ua", ""); }
+    boolean ignoreSsl() { return p.getBoolean("ignore_ssl", false); }
+    int reloadMin() {
+        try { return Math.max(0, Integer.parseInt(s("reload_min", "0").trim())); }
+        catch (Exception e) { return 0; }
+    }
+}
