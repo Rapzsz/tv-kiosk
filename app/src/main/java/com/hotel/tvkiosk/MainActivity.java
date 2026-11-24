@@ -1,5 +1,4 @@
 package com.hotel.tvkiosk;
-
 import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.AlertDialog;
@@ -187,7 +186,6 @@ public class MainActivity extends Activity {
     }
 
     // ---------- Konfigurasi lewat ADB ----------
-    // adb shell am start -n com.hotel.tvkiosk/.MainActivity --es url "https://..." --es name "Kamar 101"
     // Setelah PIN pernah diset, tambahkan: --es auth <PIN>
     private void handleProvision(Intent i) {
         if (i == null || i.getExtras() == null) return;
@@ -435,7 +433,7 @@ public class MainActivity extends Activity {
                 i.setComponent(null);
                 i.setSelector(null);
             } else {
-                i = new Intent(Intent.ACTION_VIEW, u);   // vnd.youtube:, netflix:, dll
+                i = new Intent(Intent.ACTION_VIEW, u);   
             }
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             if (i.resolveActivity(pm) != null) { startLater(i); return true; }
@@ -474,7 +472,6 @@ public class MainActivity extends Activity {
                 .setNegativeButton("Tutup", null).show();
     }
 
-    // ---------- Lifecycle ----------
     private void hideSystemUi() {
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE
@@ -561,10 +558,10 @@ public class MainActivity extends Activity {
         sv.addView(box);
 
         final EditText fUrl = field(box, "URL website", cfg.url());
-        final EditText fName = field(box, "Nama TV (mis. Kamar 101)", cfg.name());
-        final EditText fPin = field(box, "PIN pengaturan (kosong = tanpa PIN)", cfg.pin());
+        final EditText fName = field(box, "Nama TV (cth. Kamar 101)", cfg.name());
+        final EditText fPin = field(box, "PIN pengaturan (0 = tanpa PIN)", cfg.pin());
         final EditText fRel = field(box, "Auto reload tiap berapa menit (0 = mati)", String.valueOf(cfg.reloadMin()));
-        final EditText fWl = field(box, "Whitelist domain, pisah koma (kosong = bebas)", cfg.whitelist());
+        final EditText fWl = field(box, "Whitelist domain, pisah koma (0 = bebas)", cfg.whitelist());
         final EditText fAu = field(box, "HTTP auth user", cfg.s("auth_user", ""));
         final EditText fAp = field(box, "HTTP auth password", cfg.s("auth_pass", ""));
         final EditText fSrv = field(box, "Server manajemen (mis. http://192.168.1.10:3000)", cfg.server());
