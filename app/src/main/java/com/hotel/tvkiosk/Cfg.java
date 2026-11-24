@@ -20,6 +20,10 @@ public class Cfg {
     String serverKey() { return s("server_key", ""); }
     String ua() { return s("ua", ""); }
     String livetv() { return s("livetv", ""); }
+    String blockedKeys() {
+        // input, settings, assist, voice assist, search, all apps, profile, merah/hijau/kuning/biru, guide
+        return s("blocked", "178,176,219,231,84,284,288,183,184,185,186,172");
+    }
     String rules() {
         return s("rules", "youtube.com=com.google.android.youtube.tv,youtu.be=com.google.android.youtube.tv,netflix.com=com.netflix.ninja");
     }

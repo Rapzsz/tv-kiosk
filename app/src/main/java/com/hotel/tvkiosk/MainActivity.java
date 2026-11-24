@@ -1,4 +1,5 @@
 package com.hotel.tvkiosk;
+
 import android.app.Activity;
 import android.app.AlarmManager;
 import android.app.AlertDialog;
@@ -186,11 +187,12 @@ public class MainActivity extends Activity {
     }
 
     // ---------- Konfigurasi lewat ADB ----------
+    // adb shell am start -n com.hotel.tvkiosk/.MainActivity --es url "https://..." --es name "Kamar 101"
     // Setelah PIN pernah diset, tambahkan: --es auth <PIN>
     private void handleProvision(Intent i) {
         if (i == null || i.getExtras() == null) return;
         String[] keys = {"url", "pin", "name", "reload_min", "whitelist", "auth_user",
-                "auth_pass", "server", "server_key", "ua", "livetv", "rules"};
+                "auth_pass", "server", "server_key", "ua", "livetv", "rules", "blocked"};
         boolean any = i.hasExtra("ignore_ssl");
         for (String k : keys) if (i.hasExtra(k)) any = true;
         if (!any) return;
@@ -318,9 +320,13 @@ public class MainActivity extends Activity {
         } catch (Exception e) { return false; }
     }
 
+    private void toast(final String m) {
+        handler.post(() -> Toast.makeText(this, m, Toast.LENGTH_LONG).show());
+    }
+
     private void startLater(final Intent i) {
         handler.post(() -> {
-            try { startActivity(i); } catch (Exception e) { lastError = "launch: " + e.getMessage(); }
+            try { startActivity(i); } catch (Exception e) { lastError = "launch: " + e.getMessage(); toast("Gagal membuka: " + e.getMessage()); }
         });
     }
 
@@ -348,16 +354,30 @@ public class MainActivity extends Activity {
         } catch (Exception e) { lastError = "launch: " + e.getMessage(); return false; }
     }
 
+    private String liveRoute = "";
+
     boolean openLiveTV() {
+        // 1) yang diisi manual di pengaturan
         String custom = cfg.livetv().trim();
-        if (!custom.isEmpty() && launchSpec(custom)) return true;
+        if (!custom.isEmpty() && launchSpec(custom)) { liveRoute = custom; return true; }
+        // 2) package Live TV yang umum
+        String[] known = {"com.google.android.tv", "com.android.tv", "com.mediatek.wwtv.tvcenter",
+                "com.droidlogic.tvsource", "com.sony.dtv.tvx"};
+        for (String k : known) if (launchSpec(k)) { liveRoute = k; return true; }
+        // 3) cari app yang namanya seperti Live TV
+        for (java.util.Map.Entry<String, String> e : appMap().entrySet()) {
+            String l = e.getValue().trim().toLowerCase();
+            if (l.equals("tv") || l.equals("live tv") || l.equals("livetv") || l.equals("live channels")
+                    || l.equals("tv tuner") || l.equals("tuner") || l.equals("antenna tv") || l.equals("televisi")) {
+                if (launchSpec(e.getKey())) { liveRoute = e.getKey(); return true; }
+            }
+        }
+        // 4) lewat sistem TV Android
         try {
             Intent i = new Intent(Intent.ACTION_VIEW, TvContract.Channels.CONTENT_URI);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            if (i.resolveActivity(getPackageManager()) != null) { startLater(i); return true; }
+            if (i.resolveActivity(getPackageManager()) != null) { liveRoute = "sistem TV"; startLater(i); return true; }
         } catch (Exception ignored) { }
-        String[] known = {"com.google.android.tv", "com.android.tv"};
-        for (String k : known) if (launchSpec(k)) return true;
         return false;
     }
 
@@ -377,7 +397,15 @@ public class MainActivity extends Activity {
     private String[] lockPackages() {
         java.util.LinkedHashSet<String> s = new java.util.LinkedHashSet<>();
         s.add(getPackageName());
-        for (String spec : appMap().keySet()) s.add(spec.substring(0, spec.indexOf('/')));
+        // Play Store, Settings, dan Assistant tidak boleh dibuka saat mode kunci
+        String[] deny = {"com.android.vending", "com.android.settings", "com.android.tv.settings",
+                "com.google.android.katniss", "com.google.android.googlequicksearchbox"};
+        for (String spec : appMap().keySet()) {
+            String pk = spec.substring(0, spec.indexOf('/'));
+            boolean denied = false;
+            for (String x : deny) if (pk.equals(x)) denied = true;
+            if (!denied) s.add(pk);
+        }
         return s.toArray(new String[0]);
     }
 
@@ -392,10 +420,14 @@ public class MainActivity extends Activity {
 
             // Link khusus: kiosk://livetv  atau  kiosk://app/com.paket[/.Activity]
             if (sch.equals("kiosk")) {
-                if ("livetv".equals(u.getHost())) openLiveTV();
+                if ("livetv".equals(u.getHost())) {
+                    if (openLiveTV()) toast("Live TV: " + liveRoute);
+                    else toast("Live TV tidak ditemukan. Isi kolom Live TV di Pengaturan.");
+                }
                 else if ("app".equals(u.getHost())) {
                     String p = u.getPath();
-                    launchSpec(p == null ? "" : p.replaceFirst("^/", ""));
+                    String spec = p == null ? "" : p.replaceFirst("^/", "");
+                    if (!launchSpec(spec)) toast("App tidak ditemukan: " + spec);
                 }
                 return true;
             }
@@ -433,7 +465,7 @@ public class MainActivity extends Activity {
                 i.setComponent(null);
                 i.setSelector(null);
             } else {
-                i = new Intent(Intent.ACTION_VIEW, u);   
+                i = new Intent(Intent.ACTION_VIEW, u);   // vnd.youtube:, netflix:, dll
             }
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             if (i.resolveActivity(pm) != null) { startLater(i); return true; }
@@ -472,6 +504,7 @@ public class MainActivity extends Activity {
                 .setNegativeButton("Tutup", null).show();
     }
 
+    // ---------- Lifecycle ----------
     private void hideSystemUi() {
         getWindow().getDecorView().setSystemUiVisibility(
                 View.SYSTEM_UI_FLAG_LAYOUT_STABLE
@@ -507,6 +540,140 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
+    // ---------- Pemblokiran tombol remote ----------
+    static volatile String lastKey = "";
+    private final StringBuilder digitBuf = new StringBuilder();
+    private long lastDigit = 0;
+
+    // Kode buka pengaturan = PIN diketik lewat tombol angka remote (mis. 1-2-3-4)
+    private boolean codeMode() { return cfg.pin().matches("\\d{4,}"); }
+
+    private void checkSecretCode(KeyEvent e) {
+        if (e.getRepeatCount() != 0) return;
+        int k = e.getKeyCode();
+        int d = -1;
+        if (k >= KeyEvent.KEYCODE_0 && k <= KeyEvent.KEYCODE_9) d = k - KeyEvent.KEYCODE_0;
+        else if (k >= KeyEvent.KEYCODE_NUMPAD_0 && k <= KeyEvent.KEYCODE_NUMPAD_9) d = k - KeyEvent.KEYCODE_NUMPAD_0;
+        if (d < 0) { digitBuf.setLength(0); return; }
+        long now = System.currentTimeMillis();
+        if (now - lastDigit > 3000) digitBuf.setLength(0);
+        lastDigit = now;
+        digitBuf.append(d);
+        if (!codeMode()) return;
+        String pin = cfg.pin();
+        if (digitBuf.length() > pin.length()) digitBuf.delete(0, digitBuf.length() - pin.length());
+        if (digitBuf.toString().equals(pin)) { digitBuf.setLength(0); showSettings(); }
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (e.getAction() == KeyEvent.ACTION_DOWN) {
+            lastKey = "keyCode=" + e.getKeyCode() + " (" + KeyEvent.keyCodeToString(e.getKeyCode())
+                    + ") scanCode=" + e.getScanCode();
+        }
+        if (Blocked.matches(cfg, e)) return true;
+        if (e.getAction() == KeyEvent.ACTION_DOWN) checkSecretCode(e);
+        return super.dispatchKeyEvent(e);
+    }
+
+    private static String stripUrl(String u) {
+        int h = u.indexOf('#');
+        if (h >= 0) u = u.substring(0, h);
+        while (u.endsWith("/")) u = u.substring(0, u.length() - 1);
+        return u.toLowerCase();
+    }
+
+    private boolean atDashboard() {
+        String c = web.getUrl();
+        return c != null && stripUrl(c).equals(stripUrl(cfg.url()));
+    }
+
+    private String candidateToken() {
+        if (Blocked.candKey < 0) return "";
+        if (Blocked.candKey != 0) return String.valueOf(Blocked.candKey);
+        if (Blocked.candScan != 0) return "s" + Blocked.candScan;
+        return "";
+    }
+
+    private String tokenLabel(String t) {
+        try {
+            if (t.startsWith("s")) return "scancode " + t.substring(1);
+            return t + " (" + KeyEvent.keyCodeToString(Integer.parseInt(t)) + ")";
+        } catch (Exception e) { return t; }
+    }
+
+    private java.util.List<String> blockedList() {
+        java.util.List<String> l = new java.util.ArrayList<>();
+        for (String t : cfg.blockedKeys().split(",")) {
+            t = t.trim();
+            if (!t.isEmpty()) l.add(t);
+        }
+        return l;
+    }
+
+    private void saveBlocked(java.util.List<String> l) {
+        cfg.put("blocked", android.text.TextUtils.join(",", l));
+    }
+
+    private void showBlockedList() {
+        final java.util.List<String> l = blockedList();
+        if (l.isEmpty()) { Toast.makeText(this, "Daftar kosong", Toast.LENGTH_SHORT).show(); return; }
+        String[] items = new String[l.size()];
+        for (int k = 0; k < items.length; k++) items[k] = tokenLabel(l.get(k));
+        builder().setTitle("Tombol diblokir (pilih = hapus dari daftar)")
+                .setItems(items, (d, which) -> {
+                    String removed = l.remove(which);
+                    saveBlocked(l);
+                    Toast.makeText(this, "Dihapus: " + tokenLabel(removed), Toast.LENGTH_SHORT).show();
+                })
+                .setNegativeButton("Tutup", null).show();
+    }
+
+    private void showKeyTester() {
+        final TextView tv = new TextView(this);
+        tv.setPadding(40, 30, 40, 30);
+        tv.setTextSize(18);
+        final String[] shown = {null};
+        final Runnable refresh = new Runnable() {
+            @Override public void run() {
+                String tok = candidateToken();
+                String text = tok.isEmpty()
+                        ? "Tekan tombol di remote yang mau diblokir...\n\nKalau tidak ada yang muncul, tombol itu dipegang sistem TV: aktifkan Aksesibilitas (lihat README)."
+                        : "Tombol terakhir: " + Blocked.candText + "\n\nAkan ditulis di daftar: " + tokenLabel(tok)
+                          + "\n\nPilih \"Blokir tombol ini\" untuk mematikannya.";
+                if (!text.equals(shown[0])) { shown[0] = text; tv.setText(text); }
+                handler.postDelayed(this, 300);
+            }
+        };
+        Blocked.candKey = -1;
+        Blocked.candScan = 0;
+        Blocked.candText = "";
+        final AlertDialog dlg = builder().setTitle("Tes & blokir tombol remote").setView(tv)
+                .setPositiveButton("Blokir tombol ini", null)
+                .setNeutralButton("Lihat daftar", null)
+                .setNegativeButton("Tutup", null)
+                .setOnKeyListener((d, code, ev) -> {
+                    if (ev.getAction() == KeyEvent.ACTION_DOWN) Blocked.record(ev);
+                    return !Blocked.isNever(code);   // panah/OK/BACK tetap jalan buat pindah tombol
+                })
+                .setOnDismissListener(d -> handler.removeCallbacks(refresh))
+                .create();
+        dlg.show();
+        // dua tombol ini dibuat tidak menutup dialog
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String tok = candidateToken();
+            if (tok.isEmpty()) {
+                Toast.makeText(this, "Tekan dulu tombol di remote", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            java.util.List<String> l = blockedList();
+            if (!l.contains(tok)) l.add(tok);
+            saveBlocked(l);
+            Toast.makeText(this, "Diblokir: " + tokenLabel(tok), Toast.LENGTH_SHORT).show();
+        });
+        dlg.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v -> showBlockedList());
+        handler.post(refresh);
+    }
+
     // ---------- Remote: BACK 5x cepat atau MENU = pengaturan ----------
     @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
         if (keyCode == KeyEvent.KEYCODE_MENU) { askPin(); return true; }
@@ -515,8 +682,9 @@ public class MainActivity extends Activity {
             long now = System.currentTimeMillis();
             backCount = (now - lastBack < 2000) ? backCount + 1 : 1;
             lastBack = now;
-            if (backCount >= 5) { backCount = 0; askPin(); return true; }
-            if (web.canGoBack()) web.goBack();
+            if (backCount >= 5 && !codeMode()) { backCount = 0; askPin(); return true; }
+            // BACK = kembali ke halaman dashboard (bukan mundur satu halaman)
+            if (!atDashboard()) loadTarget();
             return true;
         }
         return super.onKeyDown(keyCode, event);
@@ -558,10 +726,10 @@ public class MainActivity extends Activity {
         sv.addView(box);
 
         final EditText fUrl = field(box, "URL website", cfg.url());
-        final EditText fName = field(box, "Nama TV (cth. Kamar 101)", cfg.name());
-        final EditText fPin = field(box, "PIN pengaturan (0 = tanpa PIN)", cfg.pin());
+        final EditText fName = field(box, "Nama TV (mis. Kamar 101)", cfg.name());
+        final EditText fPin = field(box, "PIN pengaturan (kosong = tanpa PIN)", cfg.pin());
         final EditText fRel = field(box, "Auto reload tiap berapa menit (0 = mati)", String.valueOf(cfg.reloadMin()));
-        final EditText fWl = field(box, "Whitelist domain, pisah koma (0 = bebas)", cfg.whitelist());
+        final EditText fWl = field(box, "Whitelist domain, pisah koma (kosong = bebas)", cfg.whitelist());
         final EditText fAu = field(box, "HTTP auth user", cfg.s("auth_user", ""));
         final EditText fAp = field(box, "HTTP auth password", cfg.s("auth_pass", ""));
         final EditText fSrv = field(box, "Server manajemen (mis. http://192.168.1.10:3000)", cfg.server());
@@ -569,6 +737,7 @@ public class MainActivity extends Activity {
         final EditText fUa = field(box, "User agent (kosong = default)", cfg.ua());
         final EditText fLive = field(box, "Live TV: package atau package/activity (opsional)", cfg.livetv());
         final EditText fRules = field(box, "Link ke app: domain=package, pisah koma", cfg.rules());
+        final EditText fBlk = field(box, "Tombol diblokir: kode, pisah koma (sNNN = scancode)", cfg.blockedKeys());
         final CheckBox cb = new CheckBox(this);
         cb.setText("Abaikan error SSL");
         cb.setChecked(cfg.ignoreSsl());
@@ -578,6 +747,10 @@ public class MainActivity extends Activity {
         apps.setText("Daftar app terpasang (cari package)");
         apps.setOnClickListener(v -> showAppList());
         box.addView(apps);
+        Button tester = new Button(this);
+        tester.setText("Tes & blokir tombol remote");
+        tester.setOnClickListener(v -> showKeyTester());
+        box.addView(tester);
 
         if (isOwnerSafe()) {
             Button unlock = new Button(this);
@@ -608,6 +781,7 @@ public class MainActivity extends Activity {
                     cfg.put("ua", fUa.getText().toString().trim());
                     cfg.put("livetv", fLive.getText().toString().trim());
                     cfg.put("rules", fRules.getText().toString().trim());
+                    cfg.put("blocked", fBlk.getText().toString().trim());
                     cfg.putBool("ignore_ssl", cb.isChecked());
                     applyUserAgent();
                     loadTarget();

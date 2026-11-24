@@ -1,6 +1,61 @@
 # TV Kiosk v1.1
 
-Aplikasi ini di gunakan untuk menjembatani antara TV android dengan sistem hotel. Aplikasi ini memungkin kan anda untuk membuka url browser namu dengan tampilan penuh dan tidak bisa keluar dari halaman yang di tentukan jika tidak mengetahui PIN yang sudah di setting sebelumnya. Jadi aplikasi ini saya klaim sangat cocok untuk sistem informasi hotel dan juga bisa di gunakan untuk sistem informasi rumah sakit, sekolah, dan lain-lain. Aplikasi ini juga bisa di gunakan untuk menampilkan iklan di TV android dengan tampilan penuh.
+## 1. Build APK (tanpa Android Studio)
+Upload folder ini ke GitHub > Actions > Build APK > Run workflow > download artifact.
 
-## Download
- <a href="https://drive.google.com/drive/folders/13N2XSvDF_EjyfHUMhbBifzlkU0tp1WA7?usp=sharing" target="blank">Download TV Kiosk For Windows, Android, Tablet and Android TV/Smart TV</a>
+## 2. Install + konfigurasi massal via ADB
+adb connect IP_TV:5555
+adb install -r app-debug.apk
+adb shell am start -n com.hotel.tvkiosk/.MainActivity \
+  --es url "https://website-lu" --es name "Kamar 101" --es pin 1234 \
+  --es server "http://IP_SERVER:3000" --es server_key "kuncitv" --es reload_min 60
+(Setelah PIN pernah diset, tambahkan --es auth 1234 di setiap perintah berikutnya.
+ Opsi lain: --es whitelist "domain1.com,domain2.com" --es auth_user .. --es auth_pass .. --es ua ".." --ez ignore_ssl true)
+Lalu set "TV Kiosk" sebagai Home app di pengaturan TV.
+
+## 3. Kunci kiosk penuh (opsional, Device Owner)
+Hanya bisa kalau TV belum ada akun Google / baru factory reset:
+adb shell dpm set-device-owner com.hotel.tvkiosk/.AdminReceiver
+Setelah itu app otomatis masuk lock task mode dan fitur "Reboot dari dashboard" aktif.
+
+## 4. Server dashboard
+cd server && ADMIN_TOKEN=rahasia DEVICE_KEY=kuncitv node server.js
+Buka http://IP_SERVER:3000 . Pasang HTTPS (reverse proxy) kalau diakses dari luar LAN.
+
+## Pengaturan di TV
+Tekan BACK 5x cepat atau MENU, masukkan PIN (default 1234, GANTI).
+
+## 5. Buka app / Live TV dari dashboard web (v1.2)
+App memasang objek JavaScript `Kiosk` (hanya aktif untuk domain URL utama):
+  Kiosk.openApp("com.netflix.ninja")              // buka app by package
+  Kiosk.openApp("com.paket/.NamaActivity")        // kalau app tidak punya launcher standar
+  Kiosk.openLiveTV()                              // coba beberapa cara; bisa diset manual di pengaturan "Live TV"
+  JSON.parse(Kiosk.listApps())                    // [{label, spec}, ...] daftar app di TV itu
+Contoh tombol: <button onclick="window.Kiosk && Kiosk.openApp('com.google.android.youtube.tv')">YouTube</button>
+Cari package/activity di TV: Pengaturan (BACK 5x) > "Daftar app terpasang" > pilih app = dibuka, spec tampil di layar.
+
+## 6. Tanpa edit dashboard (v1.3)
+Link/tombol di dashboard yang menuju youtube.com atau netflix.com otomatis membuka app-nya (aturan bisa diubah di
+pengaturan: "Link ke app", format domain=package). Link khusus juga didukung:
+  kiosk://livetv                       -> buka Live TV
+  kiosk://app/com.paket                -> buka app by package
+  intent://... , vnd.youtube:..., dll  -> diteruskan ke app yang menangani
+Kalau app belum terpasang, link dibuka biasa di WebView.
+
+## 7. Blokir tombol remote + Back/Home ke dashboard (v1.5)
+- BACK = selalu kembali ke halaman dashboard. HOME = kembali ke dashboard (syarat: TV Kiosk jadi Home app).
+  Set Home app via ADB:  adb shell cmd package set-home-activity com.hotel.tvkiosk/.MainActivity
+- Tombol diblokir: Pengaturan > "Tombol diblokir" (kode tombol, pisah koma). Cari kode tombol di "Tes tombol remote".
+- Agar tombol yang dipegang sistem (Input, Settings, Assistant, dll) ikut mati, aktifkan Aksesibilitas lewat ADB:
+    adb shell settings put secure enabled_accessibility_services com.hotel.tvkiosk/com.hotel.tvkiosk.KeyBlockerService
+    adb shell settings put secure accessibility_enabled 1
+- Paling kuat: Device Owner (bagian 3) - Play Store, Settings, dan Assistant diblokir dari sisi sistem.
+
+## 8. Blokir tombol tanpa ngetik (v1.6)
+Pengaturan > "Tes & blokir tombol remote": tekan tombol di remote, lalu pilih "Blokir tombol ini".
+"Lihat daftar" menampilkan tombol yang diblokir (pilih = hapus dari daftar).
+
+## 9. Buka pengaturan dengan kode angka (v1.7)
+Ketik PIN lewat tombol angka remote (default 1-2-3-4, berurutan, jeda antar angka maks 3 detik) di halaman dashboard
+-> pengaturan langsung terbuka (kode itu sendiri adalah PIN). Ganti PIN = ganti kodenya.
+Syarat: PIN harus angka saja, minimal 4 digit. Kalau tidak, cara lama (BACK 5x + PIN) dipakai sebagai cadangan.
