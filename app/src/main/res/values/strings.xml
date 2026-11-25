@@ -1,4 +1,3 @@
 <resources>
-    <string name="app_name">TV Kiosk</string>
-    <string name="a11y_desc">Mematikan tombol remote tertentu untuk mode kiosk</string>
+    <string name="app_name">Tic-Tac-Toe</string>
 </resources>
