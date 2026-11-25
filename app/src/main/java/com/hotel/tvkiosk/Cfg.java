@@ -1,0 +1,35 @@
+package com.hotel.tvkiosk;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+public class Cfg {
+    final SharedPreferences p;
+
+    Cfg(Context c) { p = c.getSharedPreferences("kiosk", Context.MODE_PRIVATE); }
+
+    String s(String k, String d) { return p.getString(k, d); }
+    void put(String k, String v) { p.edit().putString(k, v).apply(); }
+    void putBool(String k, boolean v) { p.edit().putBoolean(k, v).apply(); }
+
+    String url() { return s("url", "https://example.com"); }
+    String pin() { return s("pin", "1234"); }
+    String name() { return s("name", ""); }
+    String whitelist() { return s("whitelist", ""); }
+    String server() { return s("server", ""); }
+    String serverKey() { return s("server_key", ""); }
+    String ua() { return s("ua", ""); }
+    String livetv() { return s("livetv", ""); }
+    String tvPin() { return s("tv_pin", ""); }
+    String blockedKeys() {
+        return s("blocked", "178,176,219,231,84,284,288,183,184,185,186,172");
+    }
+    String rules() {
+        return s("rules", "youtube.com=com.google.android.youtube.tv,youtu.be=com.google.android.youtube.tv,netflix.com=com.netflix.ninja");
+    }
+    boolean ignoreSsl() { return p.getBoolean("ignore_ssl", false); }
+    int reloadMin() {
+        try { return Math.max(0, Integer.parseInt(s("reload_min", "0").trim())); }
+        catch (Exception e) { return 0; }
+    }
+}

@@ -1,6 +1,67 @@
-# TV Game (Tic-Tac-Toe)
-APK game offline untuk TV. Jalan tanpa internet/server. BACK = keluar.
-Build: upload ke GitHub > Actions > download artifact "tv-game-apk" (isinya app-debug.apk; ganti nama jadi tv-game.apk biar tidak tertukar dengan TV Kiosk).
-Buka dari dashboard (TV Kiosk): link tombol  kiosk://app/com.hotel.tvgame
-Ganti game: edit app/src/main/assets/tictactoe.html
-Tema: latar putih, warna dari logo Swiss-Belcourt (oranye, abu-abu, lavender), tanpa gradient. Logo ada di tictactoe.html (base64).
+# TV Kiosk v1.1
+
+## 1. Build APK (tanpa Android Studio)
+Upload folder ini ke GitHub > Actions > Build APK > Run workflow > download artifact.
+
+## 2. Install + konfigurasi massal via ADB
+adb connect IP_TV:5555
+adb install -r app-debug.apk
+adb shell am start -n com.hotel.tvkiosk/.MainActivity \
+  --es url "https://website-lu" --es name "Kamar 101" --es pin 1234 \
+  --es server "http://IP_SERVER:3000" --es server_key "kuncitv" --es reload_min 60
+(Setelah PIN pernah diset, tambahkan --es auth 1234 di setiap perintah berikutnya.
+ Opsi lain: --es whitelist "domain1.com,domain2.com" --es auth_user .. --es auth_pass .. --es ua ".." --ez ignore_ssl true)
+Lalu set "TV Kiosk" sebagai Home app di pengaturan TV.
+
+## 3. Kunci kiosk penuh (opsional, Device Owner)
+Hanya bisa kalau TV belum ada akun Google / baru factory reset:
+adb shell dpm set-device-owner com.hotel.tvkiosk/.AdminReceiver
+Setelah itu app otomatis masuk lock task mode dan fitur "Reboot dari dashboard" aktif.
+
+## 4. Server dashboard
+cd server && ADMIN_TOKEN=rahasia DEVICE_KEY=kuncitv node server.js
+Buka http://IP_SERVER:3000 . Pasang HTTPS (reverse proxy) kalau diakses dari luar LAN.
+
+## Pengaturan di TV
+Tekan BACK 5x cepat atau MENU, masukkan PIN (default 1234, GANTI).
+
+## 5. Buka app / Live TV dari dashboard web (v1.2)
+App memasang objek JavaScript `Kiosk` (hanya aktif untuk domain URL utama):
+  Kiosk.openApp("com.netflix.ninja")
+  Kiosk.openApp("com.paket/.NamaActivity")
+  Kiosk.openLiveTV()
+  JSON.parse(Kiosk.listApps())
+Contoh tombol: <button onclick="window.Kiosk && Kiosk.openApp('com.google.android.youtube.tv')">YouTube</button>
+Cari package/activity di TV: Pengaturan (BACK 5x) > "Daftar app terpasang" > pilih app = dibuka, spec tampil di layar.
+
+## 6. Tanpa edit dashboard (v1.3)
+Link/tombol di dashboard yang menuju youtube.com atau netflix.com otomatis membuka app-nya (aturan bisa diubah di
+pengaturan: "Link ke app", format domain=package). Link khusus juga didukung:
+  kiosk://livetv                       -> buka Live TV
+  kiosk://app/com.paket                -> buka app by package
+  intent://... , vnd.youtube:..., dll  -> diteruskan ke app yang menangani
+Kalau app belum terpasang, link dibuka biasa di WebView.
+
+## 7. Blokir tombol remote + Back/Home ke dashboard (v1.5)
+- BACK = selalu kembali ke halaman dashboard. HOME = kembali ke dashboard (syarat: TV Kiosk jadi Home app).
+  Set Home app via ADB:  adb shell cmd package set-home-activity com.hotel.tvkiosk/.MainActivity
+- Tombol diblokir: Pengaturan > "Tombol diblokir" (kode tombol, pisah koma). Cari kode tombol di "Tes tombol remote".
+- Agar tombol yang dipegang sistem (Input, Settings, Assistant, dll) ikut mati, aktifkan Aksesibilitas lewat ADB:
+    adb shell settings put secure enabled_accessibility_services com.hotel.tvkiosk/com.hotel.tvkiosk.KeyBlockerService
+    adb shell settings put secure accessibility_enabled 1
+- Paling kuat: Device Owner (bagian 3) - Play Store, Settings, dan Assistant diblokir dari sisi sistem.
+
+## 8. Blokir tombol tanpa ngetik (v1.6)
+Pengaturan > "Tes & blokir tombol remote": tekan tombol di remote, lalu pilih "Blokir tombol ini".
+"Lihat daftar" menampilkan tombol yang diblokir (pilih = hapus dari daftar).
+
+## 9. Buka pengaturan dengan kode angka (v1.7)
+Ketik PIN lewat tombol angka remote (default 1-2-3-4, berurutan, jeda antar angka maks 3 detik) di halaman dashboard
+-> pengaturan langsung terbuka (kode itu sendiri adalah PIN). Ganti PIN = ganti kodenya.
+Syarat: PIN harus angka saja, minimal 4 digit. Kalau tidak, cara lama (BACK 5x + PIN) dipakai sebagai cadangan.
+
+## 10. Kode buka Settings TV (v1.8)
+Pengaturan > "Kode buka Settings TV" (angka min. 4 digit, harus beda dari PIN, kosong = mati).
+Ketik kode itu lewat tombol angka remote di halaman dashboard -> Settings bawaan TV terbuka (untuk teknisi).
+Tombol Settings di remote tetap mati. Kalau TV memakai Device Owner, kunci kiosk dilepas sementara dan dipasang lagi saat kembali.
+Lewat ADB: --es tv_pin 135790
