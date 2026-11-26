@@ -178,6 +178,10 @@ public class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (intent.getBooleanExtra("from_guard", false)) {
+            if (!atDashboard()) loadTarget();
+            return;
+        }
         handleProvision(intent);
         applyUserAgent();
         loadTarget();
@@ -186,8 +190,8 @@ public class MainActivity extends Activity {
     private void handleProvision(Intent i) {
         if (i == null || i.getExtras() == null) return;
         String[] keys = {"url", "pin", "name", "reload_min", "whitelist", "auth_user",
-                "auth_pass", "server", "server_key", "ua", "livetv", "rules", "blocked", "tv_pin"};
-        boolean any = i.hasExtra("ignore_ssl");
+                "auth_pass", "server", "server_key", "ua", "livetv", "rules", "blocked", "tv_pin", "allow_pkgs"};
+        boolean any = i.hasExtra("ignore_ssl") || i.hasExtra("guard");
         for (String k : keys) if (i.hasExtra(k)) any = true;
         if (!any) return;
         boolean ok = !cfg.p.contains("pin")
@@ -200,6 +204,7 @@ public class MainActivity extends Activity {
             }
         }
         if (i.hasExtra("ignore_ssl")) cfg.putBool("ignore_ssl", i.getBooleanExtra("ignore_ssl", false));
+        if (i.hasExtra("guard")) cfg.putBool("guard", i.getBooleanExtra("guard", true));
         if (!cfg.p.contains("pin")) cfg.put("pin", "1234");
     }
 
@@ -313,7 +318,24 @@ public class MainActivity extends Activity {
         handler.post(() -> Toast.makeText(this, m, Toast.LENGTH_LONG).show());
     }
 
+    private void markSession(Intent i) {
+        try {
+            String pkg = null;
+            if (i.getComponent() != null) pkg = i.getComponent().getPackageName();
+            else if (i.getPackage() != null) pkg = i.getPackage();
+            else {
+                ResolveInfo r = getPackageManager().resolveActivity(i, 0);
+                if (r != null && r.activityInfo != null) pkg = r.activityInfo.packageName;
+            }
+            if (pkg != null) {
+                KeyBlockerService.session = pkg;
+                KeyBlockerService.sawSession = false;
+            }
+        } catch (Exception ignored) { }
+    }
+
     private void startLater(final Intent i) {
+        markSession(i);
         handler.post(() -> {
             try { startActivity(i); } catch (Exception e) { lastError = "launch: " + e.getMessage(); toast("Gagal membuka: " + e.getMessage()); }
         });
@@ -570,6 +592,7 @@ public class MainActivity extends Activity {
 
     private void openTvSettings() {
         try {
+            startMaintenance();
             if (isOwnerSafe()) { try { stopLockTask(); } catch (Exception ignored) { } }
             Intent i = new Intent(android.provider.Settings.ACTION_SETTINGS);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -577,6 +600,38 @@ public class MainActivity extends Activity {
             else if (!launchSpec("com.android.tv.settings") && !launchSpec("com.android.settings"))
                 toast("Settings TV tidak ditemukan");
         } catch (Exception e) { toast("Tidak bisa membuka Settings TV: " + e.getMessage()); }
+    }
+
+    private void startMaintenance() {
+        KeyBlockerService.maintSeen = false;
+        KeyBlockerService.maintenanceUntil = System.currentTimeMillis() + 10 * 60 * 1000;
+    }
+
+    private void chooseHome() {
+        startMaintenance();
+        Intent i = new Intent(android.provider.Settings.ACTION_HOME_SETTINGS);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (i.resolveActivity(getPackageManager()) == null) {
+            i = new Intent(Intent.ACTION_MAIN);
+            i.addCategory(Intent.CATEGORY_HOME);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        }
+        try {
+            startActivity(i);
+        } catch (Exception e) {
+            toast("Tidak bisa membuka pilihan Home");
+        }
+    }
+
+    private void openAccessibility() {
+        startMaintenance();
+        Intent i = new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(i);
+        } catch (Exception e) {
+            toast("Pengaturan Aksesibilitas tidak ditemukan");
+        }
     }
 
     private static String stripUrl(String u) {
@@ -742,6 +797,11 @@ public class MainActivity extends Activity {
         final EditText fRules = field(box, "Link ke app: domain=package, pisah koma", cfg.rules());
         final EditText fBlk = field(box, "Tombol diblokir: kode, pisah koma (sNNN = scancode)", cfg.blockedKeys());
         final EditText fTv = field(box, "Kode buka Settings TV: angka min. 4 digit, beda dari PIN (kosong = mati)", cfg.tvPin());
+        final EditText fAllow = field(box, "Package tambahan yang boleh dibuka, pisah koma (opsional)", cfg.allowPkgs());
+        final CheckBox cbGuard = new CheckBox(this);
+        cbGuard.setText("Penjaga kiosk: balik ke kiosk bila app lain terbuka");
+        cbGuard.setChecked(cfg.guardOn());
+        box.addView(cbGuard);
         final CheckBox cb = new CheckBox(this);
         cb.setText("Abaikan error SSL");
         cb.setChecked(cfg.ignoreSsl());
@@ -755,6 +815,14 @@ public class MainActivity extends Activity {
         tester.setText("Tes & blokir tombol remote");
         tester.setOnClickListener(v -> showKeyTester());
         box.addView(tester);
+        Button homeBtn = new Button(this);
+        homeBtn.setText("Jadikan app ini Home (pilih Selalu)");
+        homeBtn.setOnClickListener(v -> chooseHome());
+        box.addView(homeBtn);
+        Button a11yBtn = new Button(this);
+        a11yBtn.setText("Buka pengaturan Aksesibilitas");
+        a11yBtn.setOnClickListener(v -> openAccessibility());
+        box.addView(a11yBtn);
 
         if (isOwnerSafe()) {
             Button unlock = new Button(this);
@@ -791,6 +859,8 @@ public class MainActivity extends Activity {
                             && fTv.getText().toString().trim().equals(fPin.getText().toString().trim()))
                         Toast.makeText(this, "Kode Settings TV harus beda dari PIN", Toast.LENGTH_LONG).show();
                     cfg.putBool("ignore_ssl", cb.isChecked());
+                    cfg.put("allow_pkgs", fAllow.getText().toString().trim());
+                    cfg.putBool("guard", cbGuard.isChecked());
                     applyUserAgent();
                     loadTarget();
                 })

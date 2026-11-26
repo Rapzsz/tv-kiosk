@@ -65,3 +65,23 @@ Pengaturan > "Kode buka Settings TV" (angka min. 4 digit, harus beda dari PIN, k
 Ketik kode itu lewat tombol angka remote di halaman dashboard -> Settings bawaan TV terbuka (untuk teknisi).
 Tombol Settings di remote tetap mati. Kalau TV memakai Device Owner, kunci kiosk dilepas sementara dan dipasang lagi saat kembali.
 Lewat ADB: --es tv_pin 135790
+
+## 11. Penjaga kiosk (v1.9)
+Isi form sudah terisi default: URL, Nama TV 101, PIN 1234, Live TV com.mediatek.wwtv.tvcenter, kode Settings TV 4321, abaikan SSL aktif.
+Ganti URL (room=) dan Nama TV untuk setiap kamar.
+
+Penjaga kiosk: bila app lain terbuka tanpa dibuka dari kiosk (Settings, Play Store, Assistant, atau TV menyala ke input terakhir),
+layar ditarik kembali ke kiosk. App yang dibuka dari kiosk (YouTube, Netflix, Live TV, game) tetap bisa dipakai.
+Back dan Home dari app mana pun kembali ke kiosk; di dalam kiosk Back tetap berfungsi.
+Saat TV menyala dari standby, kiosk ditampilkan.
+Teknisi: ketik kode Settings TV (default 4321), penjaga berhenti 10 menit sampai kembali ke kiosk.
+
+Syarat (sekali per TV):
+1. Aktifkan layanan Aksesibilitas "TV Kiosk":
+   adb shell settings put secure enabled_accessibility_services com.hotel.tvkiosk/com.hotel.tvkiosk.KeyBlockerService
+   adb shell settings put secure accessibility_enabled 1
+   Tanpa ADB: ketik kode Settings TV, buka Aksesibilitas, aktifkan TV Kiosk. Atau pakai tombol "Buka pengaturan Aksesibilitas" di pengaturan kiosk.
+2. Jadikan TV Kiosk Home app:
+   adb shell cmd package set-home-activity com.hotel.tvkiosk/.MainActivity
+   Tanpa ADB: tombol "Jadikan app ini Home (pilih Selalu)" di pengaturan kiosk.
+3. Opsional agar kiosk bisa tampil dari belakang: adb shell appops set com.hotel.tvkiosk SYSTEM_ALERT_WINDOW allow
