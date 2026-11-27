@@ -190,8 +190,8 @@ public class MainActivity extends Activity {
     private void handleProvision(Intent i) {
         if (i == null || i.getExtras() == null) return;
         String[] keys = {"url", "pin", "name", "reload_min", "whitelist", "auth_user",
-                "auth_pass", "server", "server_key", "ua", "livetv", "rules", "blocked", "tv_pin", "allow_pkgs"};
-        boolean any = i.hasExtra("ignore_ssl") || i.hasExtra("guard");
+                "auth_pass", "server", "server_key", "ua", "livetv", "rules", "blocked", "tv_pin", "allow_pkgs", "allow_keys"};
+        boolean any = i.hasExtra("ignore_ssl") || i.hasExtra("guard") || i.hasExtra("block_all");
         for (String k : keys) if (i.hasExtra(k)) any = true;
         if (!any) return;
         boolean ok = !cfg.p.contains("pin")
@@ -205,6 +205,7 @@ public class MainActivity extends Activity {
         }
         if (i.hasExtra("ignore_ssl")) cfg.putBool("ignore_ssl", i.getBooleanExtra("ignore_ssl", false));
         if (i.hasExtra("guard")) cfg.putBool("guard", i.getBooleanExtra("guard", true));
+        if (i.hasExtra("block_all")) cfg.putBool("block_all", i.getBooleanExtra("block_all", true));
         if (!cfg.p.contains("pin")) cfg.put("pin", "1234");
     }
 
@@ -282,6 +283,7 @@ public class MainActivity extends Activity {
 
     private void enterLockIfOwner() {
         if (!isOwnerSafe()) return;
+        applyOwnerPolicies();
         try {
             dpm().setLockTaskPackages(admin(), lockPackages());
             if (Build.VERSION.SDK_INT >= 28) dpm().setLockTaskFeatures(admin(), 0);
@@ -602,7 +604,61 @@ public class MainActivity extends Activity {
         } catch (Exception e) { toast("Tidak bisa membuka Settings TV: " + e.getMessage()); }
     }
 
+    private String[] restrictedPackages() {
+        java.util.LinkedHashSet<String> s = new java.util.LinkedHashSet<>(java.util.Arrays.asList(
+                "com.android.vending", "com.android.tv.settings", "com.android.settings",
+                "com.google.android.katniss", "com.google.android.googlequicksearchbox"));
+        try {
+            ResolveInfo r = getPackageManager().resolveActivity(new Intent(android.provider.Settings.ACTION_SETTINGS), 0);
+            if (r != null && r.activityInfo != null) s.add(r.activityInfo.packageName);
+        } catch (Exception ignored) { }
+        s.remove(getPackageName());
+        s.remove("android");
+        s.remove("com.android.systemui");
+        return s.toArray(new String[0]);
+    }
+
+    private void suspendRestricted(boolean suspend) {
+        if (!isOwnerSafe() || Build.VERSION.SDK_INT < 24) return;
+        try {
+            dpm().setPackagesSuspended(admin(), restrictedPackages(), suspend);
+        } catch (Exception ignored) { }
+    }
+
+    private void applyOwnerPolicies() {
+        try {
+            android.content.IntentFilter f = new android.content.IntentFilter(Intent.ACTION_MAIN);
+            f.addCategory(Intent.CATEGORY_HOME);
+            f.addCategory(Intent.CATEGORY_DEFAULT);
+            dpm().addPersistentPreferredActivity(admin(), f, new ComponentName(this, MainActivity.class));
+        } catch (Exception ignored) { }
+        suspendRestricted(true);
+        try {
+            String svc = getPackageName() + "/" + KeyBlockerService.class.getName();
+            String cur = android.provider.Settings.Secure.getString(getContentResolver(),
+                    android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
+            if (cur == null || !cur.contains(svc)) {
+                dpm().setSecureSetting(admin(), android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES, svc);
+                dpm().setSecureSetting(admin(), android.provider.Settings.Secure.ACCESSIBILITY_ENABLED, "1");
+            }
+        } catch (Exception ignored) { }
+    }
+
+    private void releaseOwner() {
+        if (!isOwnerSafe()) return;
+        try { stopLockTask(); } catch (Exception ignored) { }
+        suspendRestricted(false);
+        try { dpm().clearPackagePersistentPreferredActivities(admin(), getPackageName()); } catch (Exception ignored) { }
+        try {
+            dpm().clearDeviceOwnerApp(getPackageName());
+            toast("Device Owner dilepas");
+        } catch (Exception e) {
+            toast("Gagal melepas: " + e.getMessage());
+        }
+    }
+
     private void startMaintenance() {
+        suspendRestricted(false);
         KeyBlockerService.maintSeen = false;
         KeyBlockerService.maintenanceUntil = System.currentTimeMillis() + 10 * 60 * 1000;
     }
@@ -802,6 +858,11 @@ public class MainActivity extends Activity {
         cbGuard.setText("Penjaga kiosk: balik ke kiosk bila app lain terbuka");
         cbGuard.setChecked(cfg.guardOn());
         box.addView(cbGuard);
+        final CheckBox cbAll = new CheckBox(this);
+        cbAll.setText("Blokir semua tombol kecuali panah, OK, Back, volume, angka, media");
+        cbAll.setChecked(cfg.blockAll());
+        box.addView(cbAll);
+        final EditText fAllowKeys = field(box, "Tombol tambahan yang boleh: kode, pisah koma (kosong = tidak ada)", cfg.allowKeys());
         final CheckBox cb = new CheckBox(this);
         cb.setText("Abaikan error SSL");
         cb.setChecked(cfg.ignoreSsl());
@@ -829,6 +890,13 @@ public class MainActivity extends Activity {
             unlock.setText("Lepas kunci kiosk (sementara)");
             unlock.setOnClickListener(v -> { try { stopLockTask(); } catch (Exception ignored) { } });
             box.addView(unlock);
+            Button release = new Button(this);
+            release.setText("Lepas Device Owner (kembali ke TV biasa)");
+            release.setOnClickListener(v -> builder().setTitle("Lepas Device Owner?")
+                    .setMessage("Kunci kiosk dan pembatasan dicabut, TV kembali normal.")
+                    .setPositiveButton("Lepas", (d, w) -> releaseOwner())
+                    .setNegativeButton("Batal", null).show());
+            box.addView(release);
             if (Build.VERSION.SDK_INT >= 24) {
                 Button reboot = new Button(this);
                 reboot.setText("Reboot TV");
@@ -861,6 +929,8 @@ public class MainActivity extends Activity {
                     cfg.putBool("ignore_ssl", cb.isChecked());
                     cfg.put("allow_pkgs", fAllow.getText().toString().trim());
                     cfg.putBool("guard", cbGuard.isChecked());
+                    cfg.putBool("block_all", cbAll.isChecked());
+                    cfg.put("allow_keys", fAllowKeys.getText().toString().trim());
                     applyUserAgent();
                     loadTarget();
                 })

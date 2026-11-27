@@ -91,6 +91,10 @@ public class KeyBlockerService extends AccessibilityService {
         if (e.getAction() == KeyEvent.ACTION_DOWN) Blocked.record(e);
         Cfg cfg = new Cfg(this);
         int k = e.getKeyCode();
+        if (k == KeyEvent.KEYCODE_HOME && cfg.guardOn() && System.currentTimeMillis() >= maintenanceUntil
+                && getPackageName().equals(fgPkg)) {
+            return true;
+        }
         if ((k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_HOME) && cfg.guardOn()
                 && System.currentTimeMillis() >= maintenanceUntil) {
             String p = fgPkg;

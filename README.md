@@ -85,3 +85,27 @@ Syarat (sekali per TV):
    adb shell cmd package set-home-activity com.hotel.tvkiosk/.MainActivity
    Tanpa ADB: tombol "Jadikan app ini Home (pilih Selalu)" di pengaturan kiosk.
 3. Opsional agar kiosk bisa tampil dari belakang: adb shell appops set com.hotel.tvkiosk SYSTEM_ALERT_WINDOW allow
+
+## 12. Selalu ke kiosk, termasuk setelah listrik dicabut (v2.0)
+Dengan Device Owner, app mengatur sendiri tiap kali dibuka:
+- menjadi Home app permanen (tidak perlu set-home-activity),
+- menangguhkan Settings, Play Store, dan Assistant (tidak bisa dibuka sama sekali),
+- menyalakan layanan Aksesibilitas penjaga,
+- mengunci kiosk (Home dan Recents mati).
+Teknisi: kode Settings TV (default 4321) membuka Settings sementara; kembali ke kiosk = ditangguhkan lagi.
+
+Per TV (urutan penting, TV belum boleh ada akun):
+  adb connect IP:5555
+  adb install -r app-debug.apk
+  adb shell dpm set-device-owner com.hotel.tvkiosk/.AdminReceiver
+  adb shell appops set com.hotel.tvkiosk SYSTEM_ALERT_WINDOW allow
+  adb shell am start -n com.hotel.tvkiosk/.MainActivity --es url "https://.../?room=101" --es name 101
+Banyak TV: pakai pasang-tv.bat dan tv-list.txt (jangan di-upload ke GitHub).
+Melepas Device Owner: tombol "Lepas Device Owner" di pengaturan kiosk.
+
+## 13. Blokir semua tombol (v2.1)
+Semua tombol remote diblokir kecuali: panah, OK, Back, Home, volume, power, angka, huruf, media, dan channel +/-.
+Tombol lain (Input, Settings, Assistant, P.MODE, Media, Google Play, warna, Guide, titik 6, profil, tombol vendor) mati tanpa perlu kode.
+Perlu tombol tambahan boleh? Isi kolom "Tombol tambahan yang boleh" dengan kodenya (cari lewat "Tes & blokir tombol remote").
+Back di kiosk tidak pernah keluar dari app. Home di kiosk dikonsumsi layanan Aksesibilitas (layanan "TV Kiosk" harus aktif).
+Teknisi: kode Settings TV membuka mode teknisi 10 menit, semua tombol berfungsi normal.

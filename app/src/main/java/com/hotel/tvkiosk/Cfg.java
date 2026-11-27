@@ -30,6 +30,8 @@ public class Cfg {
     boolean ignoreSsl() { return p.getBoolean("ignore_ssl", true); }
     boolean guardOn() { return p.getBoolean("guard", true); }
     String allowPkgs() { return s("allow_pkgs", ""); }
+    String allowKeys() { return s("allow_keys", ""); }
+    boolean blockAll() { return p.getBoolean("block_all", true); }
     int reloadMin() {
         try { return Math.max(0, Integer.parseInt(s("reload_min", "0").trim())); }
         catch (Exception e) { return 0; }
