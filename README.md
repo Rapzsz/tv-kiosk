@@ -109,3 +109,7 @@ Tombol lain (Input, Settings, Assistant, P.MODE, Media, Google Play, warna, Guid
 Perlu tombol tambahan boleh? Isi kolom "Tombol tambahan yang boleh" dengan kodenya (cari lewat "Tes & blokir tombol remote").
 Back di kiosk tidak pernah keluar dari app. Home di kiosk dikonsumsi layanan Aksesibilitas (layanan "TV Kiosk" harus aktif).
 Teknisi: kode Settings TV membuka mode teknisi 10 menit, semua tombol berfungsi normal.
+
+## 14. Tombol Back diteruskan ke web (v2.2)
+Back remote (tombol Back Android) tidak pernah sampai ke halaman web. Sekarang APK mengirim Backspace ke halaman, sama seperti tombol BACK di keyboard.
+Pengaturan > "Tombol Back dikirim ke web sebagai": backspace (default), escape, atau dashboard (kembali ke URL utama, cara lama).

@@ -190,7 +190,7 @@ public class MainActivity extends Activity {
     private void handleProvision(Intent i) {
         if (i == null || i.getExtras() == null) return;
         String[] keys = {"url", "pin", "name", "reload_min", "whitelist", "auth_user",
-                "auth_pass", "server", "server_key", "ua", "livetv", "rules", "blocked", "tv_pin", "allow_pkgs", "allow_keys"};
+                "auth_pass", "server", "server_key", "ua", "livetv", "rules", "blocked", "tv_pin", "allow_pkgs", "allow_keys", "back_mode"};
         boolean any = i.hasExtra("ignore_ssl") || i.hasExtra("guard") || i.hasExtra("block_all");
         for (String k : keys) if (i.hasExtra(k)) any = true;
         if (!any) return;
@@ -657,6 +657,18 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void sendBackToPage() {
+        String mode = cfg.backMode();
+        if (mode.equals("dashboard")) {
+            if (!atDashboard()) loadTarget();
+            return;
+        }
+        int code = mode.equals("escape") ? KeyEvent.KEYCODE_ESCAPE : KeyEvent.KEYCODE_DEL;
+        long t = android.os.SystemClock.uptimeMillis();
+        web.dispatchKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0));
+        web.dispatchKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0));
+    }
+
     private void startMaintenance() {
         suspendRestricted(false);
         KeyBlockerService.maintSeen = false;
@@ -798,7 +810,7 @@ public class MainActivity extends Activity {
             lastBack = now;
             if (backCount >= 5 && !codeMode()) { backCount = 0; askPin(); return true; }
 
-            if (!atDashboard()) loadTarget();
+            sendBackToPage();
             return true;
         }
         return super.onKeyDown(keyCode, event);
@@ -863,6 +875,7 @@ public class MainActivity extends Activity {
         cbAll.setChecked(cfg.blockAll());
         box.addView(cbAll);
         final EditText fAllowKeys = field(box, "Tombol tambahan yang boleh: kode, pisah koma (kosong = tidak ada)", cfg.allowKeys());
+        final EditText fBack = field(box, "Tombol Back dikirim ke web sebagai: backspace, escape, atau dashboard", cfg.backMode());
         final CheckBox cb = new CheckBox(this);
         cb.setText("Abaikan error SSL");
         cb.setChecked(cfg.ignoreSsl());
@@ -931,6 +944,7 @@ public class MainActivity extends Activity {
                     cfg.putBool("guard", cbGuard.isChecked());
                     cfg.putBool("block_all", cbAll.isChecked());
                     cfg.put("allow_keys", fAllowKeys.getText().toString().trim());
+                    cfg.put("back_mode", fBack.getText().toString().trim().toLowerCase());
                     applyUserAgent();
                     loadTarget();
                 })

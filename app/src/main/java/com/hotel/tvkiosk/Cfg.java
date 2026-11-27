@@ -31,6 +31,10 @@ public class Cfg {
     boolean guardOn() { return p.getBoolean("guard", true); }
     String allowPkgs() { return s("allow_pkgs", ""); }
     String allowKeys() { return s("allow_keys", ""); }
+    String backMode() {
+        String v = s("back_mode", "backspace").trim().toLowerCase();
+        return v.isEmpty() ? "backspace" : v;
+    }
     boolean blockAll() { return p.getBoolean("block_all", true); }
     int reloadMin() {
         try { return Math.max(0, Integer.parseInt(s("reload_min", "0").trim())); }
