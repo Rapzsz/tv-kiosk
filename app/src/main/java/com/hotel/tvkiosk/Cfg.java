@@ -12,7 +12,7 @@ public class Cfg {
     void put(String k, String v) { p.edit().putString(k, v).apply(); }
     void putBool(String k, boolean v) { p.edit().putBoolean(k, v).apply(); }
 
-    String url() { return s("url", "https://10.44.20.213/nextview/TV/?room=101"); }
+    String url() { return s("url", "https://10.1.50.49/nextview/TV/?room=101"); }
     String pin() { return s("pin", "979797"); }
     String name() { return s("name", "101"); }
     String whitelist() { return s("whitelist", ""); }
