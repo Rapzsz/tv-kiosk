@@ -117,5 +117,4 @@ Pengaturan > "Tombol Back dikirim ke web sebagai": backspace (default), escape, 
 ## 15. PIN baru dan diagnosa panah (v2.3)
 PIN pengaturan kiosk default 979797, kode Settings TV default 989898, tombol MENU (82) ikut diblokir.
 Nilai yang sudah tersimpan di TV tidak berubah sendiri: ubah di pengaturan kiosk atau pasang ulang lewat ADB (--es pin ... --es tv_pin ...).
-Pengaturan > "Tukar panah kiri dan kanan": menukar arah panah kiri/kanan di dalam kiosk bila di TV terbalik.
 "Tes & blokir tombol remote" sekarang juga menampilkan tekanan terakhir termasuk panah (keyCode 21 = kiri, 22 = kanan).

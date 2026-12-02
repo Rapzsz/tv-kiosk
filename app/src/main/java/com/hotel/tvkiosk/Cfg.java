@@ -35,7 +35,6 @@ public class Cfg {
         String v = s("back_mode", "backspace").trim().toLowerCase();
         return v.isEmpty() ? "backspace" : v;
     }
-    boolean swapLR() { return p.getBoolean("swap_lr", false); }
     boolean blockAll() { return p.getBoolean("block_all", true); }
     int reloadMin() {
         try { return Math.max(0, Integer.parseInt(s("reload_min", "0").trim())); }
