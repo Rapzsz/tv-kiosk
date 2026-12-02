@@ -7,9 +7,9 @@ Upload folder ini ke GitHub > Actions > Build APK > Run workflow > download arti
 adb connect IP_TV:5555
 adb install -r app-debug.apk
 adb shell am start -n com.hotel.tvkiosk/.MainActivity \
-  --es url "https://website-lu" --es name "Kamar 101" --es pin 1234 \
+  --es url "https://website-lu" --es name "Kamar 101" --es pin 979797 \
   --es server "http://IP_SERVER:3000" --es server_key "kuncitv" --es reload_min 60
-(Setelah PIN pernah diset, tambahkan --es auth 1234 di setiap perintah berikutnya.
+(Setelah PIN pernah diset, tambahkan --es auth 979797 di setiap perintah berikutnya.
  Opsi lain: --es whitelist "domain1.com,domain2.com" --es auth_user .. --es auth_pass .. --es ua ".." --ez ignore_ssl true)
 Lalu set "TV Kiosk" sebagai Home app di pengaturan TV.
 
@@ -23,7 +23,7 @@ cd server && ADMIN_TOKEN=rahasia DEVICE_KEY=kuncitv node server.js
 Buka http://IP_SERVER:3000 . Pasang HTTPS (reverse proxy) kalau diakses dari luar LAN.
 
 ## Pengaturan di TV
-Tekan BACK 5x cepat atau MENU, masukkan PIN (default 1234, GANTI).
+Tekan BACK 5x cepat atau MENU, masukkan PIN (default 979797, GANTI).
 
 ## 5. Buka app / Live TV dari dashboard web (v1.2)
 App memasang objek JavaScript `Kiosk` (hanya aktif untuk domain URL utama):
@@ -67,14 +67,14 @@ Tombol Settings di remote tetap mati. Kalau TV memakai Device Owner, kunci kiosk
 Lewat ADB: --es tv_pin 135790
 
 ## 11. Penjaga kiosk (v1.9)
-Isi form sudah terisi default: URL, Nama TV 101, PIN 1234, Live TV com.mediatek.wwtv.tvcenter, kode Settings TV 4321, abaikan SSL aktif.
+Isi form sudah terisi default: URL, Nama TV 101, PIN 979797, Live TV com.mediatek.wwtv.tvcenter, kode Settings TV 989898, abaikan SSL aktif.
 Ganti URL (room=) dan Nama TV untuk setiap kamar.
 
 Penjaga kiosk: bila app lain terbuka tanpa dibuka dari kiosk (Settings, Play Store, Assistant, atau TV menyala ke input terakhir),
 layar ditarik kembali ke kiosk. App yang dibuka dari kiosk (YouTube, Netflix, Live TV, game) tetap bisa dipakai.
 Back dan Home dari app mana pun kembali ke kiosk; di dalam kiosk Back tetap berfungsi.
 Saat TV menyala dari standby, kiosk ditampilkan.
-Teknisi: ketik kode Settings TV (default 4321), penjaga berhenti 10 menit sampai kembali ke kiosk.
+Teknisi: ketik kode Settings TV (default 989898), penjaga berhenti 10 menit sampai kembali ke kiosk.
 
 Syarat (sekali per TV):
 1. Aktifkan layanan Aksesibilitas "TV Kiosk":
@@ -92,7 +92,7 @@ Dengan Device Owner, app mengatur sendiri tiap kali dibuka:
 - menangguhkan Settings, Play Store, dan Assistant (tidak bisa dibuka sama sekali),
 - menyalakan layanan Aksesibilitas penjaga,
 - mengunci kiosk (Home dan Recents mati).
-Teknisi: kode Settings TV (default 4321) membuka Settings sementara; kembali ke kiosk = ditangguhkan lagi.
+Teknisi: kode Settings TV (default 989898) membuka Settings sementara; kembali ke kiosk = ditangguhkan lagi.
 
 Per TV (urutan penting, TV belum boleh ada akun):
   adb connect IP:5555
@@ -113,3 +113,9 @@ Teknisi: kode Settings TV membuka mode teknisi 10 menit, semua tombol berfungsi 
 ## 14. Tombol Back diteruskan ke web (v2.2)
 Back remote (tombol Back Android) tidak pernah sampai ke halaman web. Sekarang APK mengirim Backspace ke halaman, sama seperti tombol BACK di keyboard.
 Pengaturan > "Tombol Back dikirim ke web sebagai": backspace (default), escape, atau dashboard (kembali ke URL utama, cara lama).
+
+## 15. PIN baru dan diagnosa panah (v2.3)
+PIN pengaturan kiosk default 979797, kode Settings TV default 989898, tombol MENU (82) ikut diblokir.
+Nilai yang sudah tersimpan di TV tidak berubah sendiri: ubah di pengaturan kiosk atau pasang ulang lewat ADB (--es pin ... --es tv_pin ...).
+Pengaturan > "Tukar panah kiri dan kanan": menukar arah panah kiri/kanan di dalam kiosk bila di TV terbalik.
+"Tes & blokir tombol remote" sekarang juga menampilkan tekanan terakhir termasuk panah (keyCode 21 = kiri, 22 = kanan).

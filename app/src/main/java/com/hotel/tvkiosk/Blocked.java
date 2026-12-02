@@ -18,10 +18,12 @@ final class Blocked {
     static volatile int candKey = -1;
     static volatile int candScan = 0;
     static volatile String candText = "";
+    static volatile String lastAny = "";
 
     static boolean isNever(int keyCode) { return NEVER.contains(keyCode); }
 
     static void record(KeyEvent e) {
+        lastAny = "keyCode=" + e.getKeyCode() + " (" + KeyEvent.keyCodeToString(e.getKeyCode()) + ") scanCode=" + e.getScanCode();
         if (isNever(e.getKeyCode())) return;
         candKey = e.getKeyCode();
         candScan = e.getScanCode();

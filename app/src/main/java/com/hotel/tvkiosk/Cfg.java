@@ -13,16 +13,16 @@ public class Cfg {
     void putBool(String k, boolean v) { p.edit().putBoolean(k, v).apply(); }
 
     String url() { return s("url", "https://10.44.20.213/nextview/TV/?room=101"); }
-    String pin() { return s("pin", "1234"); }
+    String pin() { return s("pin", "979797"); }
     String name() { return s("name", "101"); }
     String whitelist() { return s("whitelist", ""); }
     String server() { return s("server", ""); }
     String serverKey() { return s("server_key", ""); }
     String ua() { return s("ua", ""); }
     String livetv() { return s("livetv", "com.mediatek.wwtv.tvcenter"); }
-    String tvPin() { return s("tv_pin", "4321"); }
+    String tvPin() { return s("tv_pin", "989898"); }
     String blockedKeys() {
-        return s("blocked", "178,176,219,231,84,284,288,183,184,185,186,172");
+        return s("blocked", "178,176,219,231,84,284,288,183,184,185,186,172,82");
     }
     String rules() {
         return s("rules", "youtube.com=com.google.android.youtube.tv,youtu.be=com.google.android.youtube.tv,netflix.com=com.netflix.ninja");
@@ -35,6 +35,7 @@ public class Cfg {
         String v = s("back_mode", "backspace").trim().toLowerCase();
         return v.isEmpty() ? "backspace" : v;
     }
+    boolean swapLR() { return p.getBoolean("swap_lr", false); }
     boolean blockAll() { return p.getBoolean("block_all", true); }
     int reloadMin() {
         try { return Math.max(0, Integer.parseInt(s("reload_min", "0").trim())); }

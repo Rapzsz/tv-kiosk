@@ -191,7 +191,7 @@ public class MainActivity extends Activity {
         if (i == null || i.getExtras() == null) return;
         String[] keys = {"url", "pin", "name", "reload_min", "whitelist", "auth_user",
                 "auth_pass", "server", "server_key", "ua", "livetv", "rules", "blocked", "tv_pin", "allow_pkgs", "allow_keys", "back_mode"};
-        boolean any = i.hasExtra("ignore_ssl") || i.hasExtra("guard") || i.hasExtra("block_all");
+        boolean any = i.hasExtra("ignore_ssl") || i.hasExtra("guard") || i.hasExtra("block_all") || i.hasExtra("swap_lr");
         for (String k : keys) if (i.hasExtra(k)) any = true;
         if (!any) return;
         boolean ok = !cfg.p.contains("pin")
@@ -206,7 +206,8 @@ public class MainActivity extends Activity {
         if (i.hasExtra("ignore_ssl")) cfg.putBool("ignore_ssl", i.getBooleanExtra("ignore_ssl", false));
         if (i.hasExtra("guard")) cfg.putBool("guard", i.getBooleanExtra("guard", true));
         if (i.hasExtra("block_all")) cfg.putBool("block_all", i.getBooleanExtra("block_all", true));
-        if (!cfg.p.contains("pin")) cfg.put("pin", "1234");
+        if (i.hasExtra("swap_lr")) cfg.putBool("swap_lr", i.getBooleanExtra("swap_lr", false));
+        if (!cfg.p.contains("pin")) cfg.put("pin", "979797");
     }
 
     void loadTarget() {
@@ -583,6 +584,11 @@ public class MainActivity extends Activity {
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (cfg.swapLR() && (e.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT || e.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            int swapped = e.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT ? KeyEvent.KEYCODE_DPAD_RIGHT : KeyEvent.KEYCODE_DPAD_LEFT;
+            return super.dispatchKeyEvent(new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(), swapped,
+                    e.getRepeatCount(), e.getMetaState(), e.getDeviceId(), e.getScanCode(), e.getFlags(), e.getSource()));
+        }
         if (e.getAction() == KeyEvent.ACTION_DOWN) {
             lastKey = "keyCode=" + e.getKeyCode() + " (" + KeyEvent.keyCodeToString(e.getKeyCode())
                     + ") scanCode=" + e.getScanCode();
@@ -767,6 +773,7 @@ public class MainActivity extends Activity {
                         ? "Tekan tombol di remote yang mau diblokir...\n\nKalau tidak ada yang muncul, tombol itu dipegang sistem TV: aktifkan Aksesibilitas (lihat README)."
                         : "Tombol terakhir: " + Blocked.candText + "\n\nAkan ditulis di daftar: " + tokenLabel(tok)
                           + "\n\nPilih \"Blokir tombol ini\" untuk mematikannya.";
+                if (!Blocked.lastAny.isEmpty()) text += "\n\nTekanan terakhir (termasuk panah): " + Blocked.lastAny;
                 if (!text.equals(shown[0])) { shown[0] = text; tv.setText(text); }
                 handler.postDelayed(this, 300);
             }
@@ -876,6 +883,10 @@ public class MainActivity extends Activity {
         box.addView(cbAll);
         final EditText fAllowKeys = field(box, "Tombol tambahan yang boleh: kode, pisah koma (kosong = tidak ada)", cfg.allowKeys());
         final EditText fBack = field(box, "Tombol Back dikirim ke web sebagai: backspace, escape, atau dashboard", cfg.backMode());
+        final CheckBox cbSwap = new CheckBox(this);
+        cbSwap.setText("Tukar panah kiri dan kanan (bila terbalik)");
+        cbSwap.setChecked(cfg.swapLR());
+        box.addView(cbSwap);
         final CheckBox cb = new CheckBox(this);
         cb.setText("Abaikan error SSL");
         cb.setChecked(cfg.ignoreSsl());
@@ -943,6 +954,7 @@ public class MainActivity extends Activity {
                     cfg.put("allow_pkgs", fAllow.getText().toString().trim());
                     cfg.putBool("guard", cbGuard.isChecked());
                     cfg.putBool("block_all", cbAll.isChecked());
+                    cfg.putBool("swap_lr", cbSwap.isChecked());
                     cfg.put("allow_keys", fAllowKeys.getText().toString().trim());
                     cfg.put("back_mode", fBack.getText().toString().trim().toLowerCase());
                     applyUserAgent();
