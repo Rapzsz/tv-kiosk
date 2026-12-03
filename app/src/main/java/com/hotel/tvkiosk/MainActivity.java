@@ -657,7 +657,22 @@ public class MainActivity extends Activity {
         }
     }
 
+    private boolean onDashboardHost() {
+        try {
+            String cur = web.getUrl();
+            String own = Uri.parse(cfg.url()).getHost();
+            String h = cur == null ? null : Uri.parse(cur).getHost();
+            return own != null && own.equalsIgnoreCase(h);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private void sendBackToPage() {
+        if (!onDashboardHost()) {
+            loadTarget();
+            return;
+        }
         String mode = cfg.backMode();
         if (mode.equals("dashboard")) {
             if (!atDashboard()) loadTarget();

@@ -100,7 +100,7 @@ public class KeyBlockerService extends AccessibilityService {
             String p = fgPkg;
             if (!p.isEmpty() && !p.equals(getPackageName()) && !systemPkgs.contains(p)) {
                 if (e.getAction() == KeyEvent.ACTION_DOWN) goKiosk();
-                return true;
+                return false;
             }
         }
         return Blocked.matches(cfg, e);
@@ -166,16 +166,16 @@ public class KeyBlockerService extends AccessibilityService {
         goKiosk();
     }
 
-    private void goKiosk() {
+    private boolean goKiosk() {
         Cfg cfg = new Cfg(this);
-        if (!cfg.guardOn() || System.currentTimeMillis() < maintenanceUntil) return;
+        if (!cfg.guardOn() || System.currentTimeMillis() < maintenanceUntil) return false;
         long now = SystemClock.uptimeMillis();
-        if (now < pausedUntil || now - lastBounce < 1200) return;
+        if (now < pausedUntil || now - lastBounce < 1200) return false;
         lastBounce = now;
         if (++failStreak > 8) {
             failStreak = 0;
             pausedUntil = now + 30000;
-            return;
+            return false;
         }
         session = "";
         sawSession = false;
@@ -192,5 +192,6 @@ public class KeyBlockerService extends AccessibilityService {
                 performGlobalAction(GLOBAL_ACTION_HOME);
             }
         }, 700);
+        return true;
     }
 }

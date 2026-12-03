@@ -118,3 +118,8 @@ Pengaturan > "Tombol Back dikirim ke web sebagai": backspace (default), escape, 
 PIN pengaturan kiosk default 979797, kode Settings TV default 989898, tombol MENU (82) ikut diblokir.
 Nilai yang sudah tersimpan di TV tidak berubah sendiri: ubah di pengaturan kiosk atau pasang ulang lewat ADB (--es pin ... --es tv_pin ...).
 "Tes & blokir tombol remote" sekarang juga menampilkan tekanan terakhir termasuk panah (keyCode 21 = kiri, 22 = kanan).
+
+## 16. Back tidak boleh macet (v2.4)
+Back dan Home di app lain (YouTube dll) tidak pernah ditelan: tombolnya tetap sampai ke app itu, sambil penjaga mencoba menarik kiosk ke depan. Kalau penarikan gagal, Back bawaan app tetap bisa dipakai untuk keluar.
+Back di halaman web di luar domain dashboard (mis. youtube.com yang terbuka di dalam kiosk) kembali ke dashboard.
+Agar kiosk bisa tampil dari belakang: adb shell appops set com.hotel.tvkiosk SYSTEM_ALERT_WINDOW allow
