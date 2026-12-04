@@ -24,8 +24,27 @@ public class Cfg {
     String blockedKeys() {
         return s("blocked", "178,176,219,231,84,284,288,183,184,185,186,172,82");
     }
+    static final String DEFAULT_RULES = "youtube.com=com.google.android.youtube.tv,youtu.be=com.google.android.youtube.tv,netflix.com=com.netflix.ninja,"
+            + "vidio.com=com.vidio.android.tv,vidio.com=com.vidio.android,wetv.vip=com.tencent.qqlivei18n,"
+            + "viu.com=com.vuclip.viu,disneyplus.com=com.disney.disneyplus";
+
+    // Aturan tersimpan dipakai apa adanya, lalu aturan bawaan untuk domain yang belum ada ditambahkan.
+    // Aturan boleh ganda per domain (dicoba berurutan); kalau app tidak terpasang, link dibuka di WebView.
     String rules() {
-        return s("rules", "youtube.com=com.google.android.youtube.tv,youtu.be=com.google.android.youtube.tv,netflix.com=com.netflix.ninja");
+        String saved = s("rules", null);
+        if (saved == null) return DEFAULT_RULES;
+        if (saved.trim().isEmpty()) return "";
+        java.util.Set<String> have = new java.util.HashSet<>();
+        for (String r : saved.split(",")) {
+            int eq = r.indexOf('=');
+            if (eq > 0) have.add(r.substring(0, eq).trim().toLowerCase());
+        }
+        StringBuilder sb = new StringBuilder(saved);
+        for (String r : DEFAULT_RULES.split(",")) {
+            int eq = r.indexOf('=');
+            if (eq > 0 && !have.contains(r.substring(0, eq).trim().toLowerCase())) sb.append(',').append(r);
+        }
+        return sb.toString();
     }
     boolean ignoreSsl() { return p.getBoolean("ignore_ssl", true); }
     boolean guardOn() { return p.getBoolean("guard", true); }

@@ -123,3 +123,18 @@ Nilai yang sudah tersimpan di TV tidak berubah sendiri: ubah di pengaturan kiosk
 Home di app lain langsung kembali ke kiosk. Back di app lain (YouTube dll) tidak dicegat sama sekali: Back bekerja normal di dalam app (video -> beranda YouTube -> dst). Begitu Back terakhir membuat app keluar, penjaga menarik layar kembali ke kiosk.
 Back di halaman web di luar domain dashboard (mis. youtube.com yang terbuka di dalam kiosk) kembali ke dashboard.
 Agar kiosk bisa tampil dari belakang: adb shell appops set com.hotel.tvkiosk SYSTEM_ALERT_WINDOW allow
+
+## 17. Back di app lain dan di web (v2.6)
+Back di app lain (YouTube, Netflix, Prime, dll) tidak dicegat; app mengurus back-nya sendiri. Back terakhir yang membuat app keluar
+menarik layar ke kiosk lewat penjaga. Home di app lain tetap langsung ke kiosk.
+Back di halaman web luar dashboard (app belum terpasang, link dibuka di WebView) mundur per halaman dulu, baru ke dashboard.
+Layar "Menghubungkan kembali..." hanya muncul kalau halaman utama gagal dimuat; gagal memuat gambar/iklan/skrip atau link dengan
+skema tidak dikenal tidak lagi menutupi halaman yang sedang jalan.
+
+## 18. Situs streaming di WebView + fallback app (v2.6)
+Kalau app belum terpasang, link dibuka di WebView dengan penyesuaian: cookie (termasuk pihak ketiga) aktif dan disimpan, izin DRM (Widevine)
+diberikan (kamera/mikrofon tetap ditolak), dan situs di luar dashboard memakai UA mirip Chrome (tanpa "wv") kecuali kolom UA diisi.
+Aturan "Link ke app" bawaan ditambah Vidio, WeTV, Viu, dan Disney+ (nama package perkiraan; cek yang benar di "Daftar app terpasang").
+Aturan boleh ganda per domain: dicoba berurutan, kalau tidak ada yang terpasang link dibuka di WebView. Aturan yang sudah tersimpan di TV
+tidak ditimpa; hanya domain yang belum ada yang ditambahkan.
+Install app lewat kode Settings TV (mode teknisi 10 menit, Play Store sementara aktif).

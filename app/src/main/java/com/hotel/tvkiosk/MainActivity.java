@@ -106,6 +106,11 @@ public class MainActivity extends Activity {
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         applyUserAgent();
+        try {
+            android.webkit.CookieManager cm = android.webkit.CookieManager.getInstance();
+            cm.setAcceptCookie(true);
+            cm.setAcceptThirdPartyCookies(web, true);
+        } catch (Exception ignored) { }
 
         web.setWebViewClient(new WebViewClient() {
             @Override public void onPageStarted(WebView v, String url, Bitmap f) {
@@ -120,16 +125,28 @@ public class MainActivity extends Activity {
                     lastError = "";
                 }
             }
+            // Layar "Menghubungkan kembali" hanya untuk kegagalan halaman utama.
+            // Gagal memuat gambar/iklan/skrip pihak ketiga tidak boleh menutupi halaman yang jalan.
+            @Override
+            public void onReceivedError(WebView v, android.webkit.WebResourceRequest r, android.webkit.WebResourceError e) {
+                if (r == null || !r.isForMainFrame()) return;
+                pageError(e == null ? 0 : e.getErrorCode(), e == null ? "" : String.valueOf(e.getDescription()));
+            }
+
             @Override @SuppressWarnings("deprecation")
             public void onReceivedError(WebView v, int code, String desc, String url) {
-                lastError = code + " " + desc;
-                showOffline();
+                if (Build.VERSION.SDK_INT >= 23) return;
+                String cur = v.getUrl();
+                if (url == null || (cur != null && !url.equals(cur) && !url.equals(v.getOriginalUrl()))) return;
+                pageError(code, desc);
             }
 
             @Override @SuppressWarnings("deprecation")
             public boolean shouldOverrideUrlLoading(WebView v, String url) {
                 if (handleExternal(url)) return true;
-                return !allowed(url);
+                boolean ok = allowed(url);
+                if (ok) setUaForUrl(url);
+                return !ok;
             }
             @Override public void onReceivedHttpAuthRequest(WebView v, HttpAuthHandler h, String host, String realm) {
                 String u = cfg.s("auth_user", "");
@@ -163,7 +180,13 @@ public class MainActivity extends Activity {
                 if (customCb != null) customCb.onCustomViewHidden();
             }
 
-            @Override public void onPermissionRequest(PermissionRequest r) { r.deny(); }
+            // Hanya izinkan DRM (Widevine) untuk video berlangganan; kamera/mikrofon tetap ditolak.
+            @Override public void onPermissionRequest(PermissionRequest r) {
+                String[] res = r.getResources();
+                boolean drmOnly = res != null && res.length > 0;
+                if (res != null) for (String x : res) if (!PermissionRequest.RESOURCE_PROTECTED_MEDIA_ID.equals(x)) drmOnly = false;
+                if (drmOnly) r.grant(res); else r.deny();
+            }
         };
         web.setWebChromeClient(chrome);
         web.addJavascriptInterface(new Bridge(), "Kiosk");
@@ -211,7 +234,14 @@ public class MainActivity extends Activity {
 
     void loadTarget() {
         tick = 0;
+        applyUserAgent();
         web.loadUrl(cfg.url());
+    }
+
+    private void pageError(int code, String desc) {
+        if (code == WebViewClient.ERROR_UNSUPPORTED_SCHEME) return;
+        lastError = code + " " + desc;
+        showOffline();
     }
 
     private void showOffline() {
@@ -222,6 +252,19 @@ public class MainActivity extends Activity {
                 + "display:flex;align-items:center;justify-content:center;height:100vh;margin:0'>"
                 + "<h1>Menghubungkan kembali...</h1></body></html>",
                 "text/html", "utf-8", null);
+    }
+
+    // Situs di luar dashboard dibuka dengan UA mirip Chrome (tanpa tanda "wv" WebView),
+    // karena sebagian situs streaming menolak / menurunkan fitur untuk WebView.
+    private void setUaForUrl(String url) {
+        try {
+            if (!cfg.ua().trim().isEmpty()) return;
+            String own = Uri.parse(cfg.url()).getHost();
+            String h = Uri.parse(url).getHost();
+            if (own != null && own.equalsIgnoreCase(h)) { applyUserAgent(); return; }
+            String d = WebSettings.getDefaultUserAgent(this);
+            web.getSettings().setUserAgentString(d.replace("; wv)", ")").replace(" Version/4.0", ""));
+        } catch (Exception ignored) { }
     }
 
     private void applyUserAgent() {
@@ -458,7 +501,7 @@ public class MainActivity extends Activity {
                             v.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                             if (v.resolveActivity(pm) != null) { startLater(v); return true; }
                         }
-                        return launchSpec(spec);
+                        if (launchSpec(spec)) return true;
                     }
                 }
                 return false;
@@ -530,6 +573,7 @@ public class MainActivity extends Activity {
     @Override protected void onPause() {
         super.onPause();
         pausedAt = System.currentTimeMillis();
+        try { android.webkit.CookieManager.getInstance().flush(); } catch (Exception ignored) { }
         web.onPause();
     }
 
@@ -670,7 +714,10 @@ public class MainActivity extends Activity {
 
     private void sendBackToPage() {
         if (!onDashboardHost()) {
-            loadTarget();
+            // Halaman web di luar dashboard (app belum terpasang -> link dibuka di WebView):
+            // mundur dulu per halaman, baru ke dashboard kalau sudah tidak ada riwayat / halaman error.
+            if (!failed && web.canGoBack()) web.goBack();
+            else loadTarget();
             return;
         }
         String mode = cfg.backMode();
