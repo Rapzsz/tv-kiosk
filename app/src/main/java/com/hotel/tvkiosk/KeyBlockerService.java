@@ -95,7 +95,11 @@ public class KeyBlockerService extends AccessibilityService {
                 && getPackageName().equals(fgPkg)) {
             return true;
         }
-        if ((k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_HOME) && cfg.guardOn()
+        // HOME di app lain = langsung ke kiosk.
+        // BACK sengaja TIDAK dicegat: biar app (YouTube dll) mengurus back-nya sendiri.
+        // Begitu app keluar (back terakhir), check() lewat event window melihat bukan app
+        // yang diizinkan / kiosk muncul lagi, dan menarik layar ke kiosk.
+        if (k == KeyEvent.KEYCODE_HOME && cfg.guardOn()
                 && System.currentTimeMillis() >= maintenanceUntil) {
             String p = fgPkg;
             if (!p.isEmpty() && !p.equals(getPackageName()) && !systemPkgs.contains(p)) {

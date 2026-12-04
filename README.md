@@ -120,6 +120,6 @@ Nilai yang sudah tersimpan di TV tidak berubah sendiri: ubah di pengaturan kiosk
 "Tes & blokir tombol remote" sekarang juga menampilkan tekanan terakhir termasuk panah (keyCode 21 = kiri, 22 = kanan).
 
 ## 16. Back tidak boleh macet (v2.4)
-Back dan Home di app lain (YouTube dll) tidak pernah ditelan: tombolnya tetap sampai ke app itu, sambil penjaga mencoba menarik kiosk ke depan. Kalau penarikan gagal, Back bawaan app tetap bisa dipakai untuk keluar.
+Home di app lain langsung kembali ke kiosk. Back di app lain (YouTube dll) tidak dicegat sama sekali: Back bekerja normal di dalam app (video -> beranda YouTube -> dst). Begitu Back terakhir membuat app keluar, penjaga menarik layar kembali ke kiosk.
 Back di halaman web di luar domain dashboard (mis. youtube.com yang terbuka di dalam kiosk) kembali ke dashboard.
 Agar kiosk bisa tampil dari belakang: adb shell appops set com.hotel.tvkiosk SYSTEM_ALERT_WINDOW allow
